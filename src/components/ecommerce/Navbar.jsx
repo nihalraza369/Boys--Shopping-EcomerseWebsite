@@ -3,6 +3,8 @@ import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Menu, X, ShoppingCart, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { getItemCount } from '@/lib/cart';
+import { Badge } from '@/components/ui/badge';
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -28,6 +30,14 @@ const Navbar = () => {
 
   const toggleMenu = () => setIsOpen(!isOpen);
   const closeMenu = () => setIsOpen(false);
+  const [cartCount, setCartCount] = useState(0);
+
+  useEffect(() => {
+    setCartCount(getItemCount());
+    const handler = (e) => setCartCount(typeof e.detail?.count === 'number' ? e.detail.count : getItemCount());
+    window.addEventListener('cartUpdated', handler);
+    return () => window.removeEventListener('cartUpdated', handler);
+  }, []);
 
   return (
     <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${isScrolled ? 'bg-background/80 backdrop-blur-md shadow-lg' : 'bg-transparent'}`}>
@@ -71,12 +81,11 @@ const Navbar = () => {
               <Search size={20} />
             </Button>
             <Button variant="ghost" size="icon" asChild aria-label="Shopping Cart">
-              <Link to="/cart">
+              <Link to="/cart" className="relative inline-flex items-center">
                 <ShoppingCart size={20} />
-                <span className="absolute top-1 right-1 flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-accent"></span>
-                </span>
+                {cartCount > 0 && (
+                  <Badge className="absolute -top-2 -right-3 inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-accent text-white text-xs font-semibold">{cartCount}</Badge>
+                )}
               </Link>
             </Button>
             <Button variant="outline" className="hidden sm:inline-flex">Login</Button>

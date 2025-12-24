@@ -1,145 +1,290 @@
-import React from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import React, { useState, useEffect } from 'react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import { ShoppingCart, Star, CheckCircle, Truck, ArrowLeft } from 'lucide-react';
+import { 
+  ShoppingCart, 
+  Star, 
+  CheckCircle, 
+  Truck, 
+  ArrowLeft, 
+  Minus, 
+  Plus, 
+  Heart, 
+  Share2,
+  ShieldCheck
+} from 'lucide-react';
+import { Badge } from "@/components/ui/badge";
+import { toast } from '@/components/ui/use-toast';
+import { addItem as addCartItem } from '@/lib/cart';
+import { getProductById, allProducts } from '@/lib/products';
 
-const mockProductDetails = {
-  sk1: { id: 'sk1', name: 'Classic White Shalwar Kameez', price: '45.00', description: 'Elegant and timeless white shalwar kameez for boys, perfect for festive occasions. Made with premium quality cotton for comfort and style.', imgKey: 'sk-white-detail', rating: 4.5, reviews: 120, category: 'shalwar-kameez', sizes: ['S', 'M', 'L', 'XL'], colors: ['White', 'Cream'] },
-  ps1: { id: 'ps1', name: 'Checkered Pant Shirt Set', price: '50.00', description: 'Smart checkered pant shirt set for a trendy casual look. Features a comfortable cotton shirt and matching pants.', imgKey: 'ps-checkered-detail', rating: 4.7, reviews: 110, category: 'pant-shirts', sizes: ['2Y', '4Y', '6Y', '8Y'], colors: ['Blue Check', 'Red Check'] },
-  // Add more mock products as needed for other IDs
-};
 
 const ProductPage = () => {
   const { productId } = useParams();
-  // Fallback to a default product if ID doesn't match or use a more robust data fetching in real app
-  const product = mockProductDetails[productId] || {
-    id: productId,
-    name: 'Awesome Product Title',
-    price: '59.99',
-    description: 'This is a detailed description of the awesome product. It highlights its key features, benefits, and why it\'s a must-have item for your little one. Crafted with care and designed for style and comfort.',
-    imgKey: 'default-product-image',
-    rating: 4.6,
-    reviews: 85,
-    category: 'general',
-    sizes: ['S', 'M', 'L'],
-    colors: ['Blue', 'Green', 'Red'],
+  const [selectedSize, setSelectedSize] = useState('');
+  const [selectedColor, setSelectedColor] = useState('');
+  const [quantity, setQuantity] = useState(1);
+  const [isLiked, setIsLiked] = useState(false);
+
+  const product = getProductById(productId) || allProducts[0] || { id: productId, name: 'Product', price: 0, description: '', Image: '', sizes: [], colors: [], category: '' };
+
+  // If product id is missing render a simple message (prevents blank page from thrown errors)
+  if (!product || !product.id) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold mb-2">Product not found</h2>
+          <p className="text-muted-foreground">The product you're looking for doesn't exist.</p>
+          <div className="mt-4">
+            <Link to="/" className="text-primary underline">Back to home</Link>
+          </div>
+        </div>
+      </div>
+    );
   }
 
-  const pageVariants = {
-    initial: { opacity: 0, y: 20 },
-    animate: { opacity: 1, y: 0, transition: { duration: 0.6, ease: "easeOut" } },
-    exit: { opacity: 0, y: -20, transition: { duration: 0.4, ease: "easeIn" } }
+  // Scroll to top on load
+  useEffect(() => { window.scrollTo(0, 0); }, [productId]);
+
+  // set default size/color if not selected
+  useEffect(() => {
+    if (!selectedSize && product.sizes && product.sizes.length > 0) setSelectedSize(product.sizes[0]);
+    if (!selectedColor && product.colors && product.colors.length > 0) setSelectedColor(product.colors[0]);
+  }, [product, selectedSize, selectedColor]);
+
+  const updateQuantity = (type) => {
+    if (type === 'plus') setQuantity(q => q + 1);
+    else if (type === 'minus' && quantity > 1) setQuantity(q => q - 1);
+  };
+
+  const navigate = useNavigate();
+
+  const addToCart = ({ redirectToCheckout = false } = {}) => {
+    const item = {
+      id: product.id,
+      name: product.name,
+      price: product.price,
+      image: product.Image || product.imgKey || '',
+      quantity,
+      size: selectedSize || (product.sizes && product.sizes[0]) || '',
+      color: selectedColor || (product.colors && product.colors[0]) || '',
+    };
+
+    addCartItem(item);
+    toast({ title: 'Added to cart', description: `${item.name} x${item.quantity} added` });
+
+    if (redirectToCheckout) {
+      navigate('/checkout');
+    }
   };
 
   return (
-    <motion.div 
-      className="section-padding pt-28 md:pt-32 bg-background"
-      variants={pageVariants}
-      initial="initial"
-      animate="animate"
-      exit="exit"
-    >
-      <div className="container-custom">
-        <Link to={`/category/${product.category}`} className="inline-flex items-center text-muted-foreground hover:text-accent mb-6">
-            <ArrowLeft size={18} className="mr-2"/> Back to {product.category.replace('-', ' ')}
-        </Link>
-        <div className="grid md:grid-cols-2 gap-12 items-start">
+    <div className="min-h-screen bg-white dark:bg-zinc-950 pt-24 pb-20">
+      <div className="container mx-auto px-4">
+        
+        {/* Navigation */}
+        <nav className="flex items-center gap-2 text-sm text-muted-foreground mb-8">
+          <Link to="/" className="hover:text-primary transition-colors">Home</Link>
+          <span>/</span>
+              <Link to={`/category/${product.category || ''}`} className="capitalize hover:text-primary transition-colors">
+            {product.category ? product.category.replace('-', ' ') : 'Category'}
+          </Link>
+          <span>/</span>
+          <span className="text-foreground font-medium truncate">{product.name}</span>
+        </nav>
+
+        <div className="grid lg:grid-cols-2 gap-12 xl:gap-20">
+          
+          {/* Left: Image Gallery */}
           <motion.div 
-            className="relative aspect-square rounded-xl overflow-hidden shadow-2xl"
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, delay: 0.1 }}
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            className="space-y-4"
           >
-            <img  
-              alt={`Detailed view of ${product.name}`} 
-              className="w-full h-full object-cover"
-             src="" />
-            <div className="absolute top-4 right-4 bg-accent text-accent-foreground px-3 py-1 rounded-full text-sm font-semibold">
-              BESTSELLER
+            <div className="relative aspect-[4/5] rounded-[2.5rem] overflow-hidden bg-zinc-100 dark:bg-zinc-900 group">
+              <img
+                src={product.Image}
+                alt={product.name}
+                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+              />
+              <button 
+                onClick={() => setIsLiked(!isLiked)}
+                className="absolute top-6 right-6 p-3 rounded-full bg-white/80 backdrop-blur-md shadow-lg transition-transform active:scale-90"
+              >
+                <Heart size={20} className={isLiked ? "fill-red-500 text-red-500" : "text-zinc-600"} />
+              </button>
+              <Badge className="absolute top-6 left-6 bg-black text-white px-4 py-1.5 rounded-full text-xs tracking-widest uppercase">
+                Premium Collection
+              </Badge>
+            </div>
+            
+            {/* Image Thumbnails (Optional/Placeholder) */}
+            <div className="grid grid-cols-4 gap-4">
+               {[1,2,3,4].map((i) => (
+                 <div key={i} className={`aspect-square rounded-2xl overflow-hidden border-2 cursor-pointer transition-all ${i === 1 ? 'border-primary' : 'border-transparent opacity-60 hover:opacity-100'}`}>
+                    <img src={product.Image} alt="thumbnail" className="w-full h-full object-cover" />
+                 </div>
+               ))}
             </div>
           </motion.div>
 
+          {/* Right: Product Details */}
           <motion.div 
-            className="space-y-6"
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.5, delay: 0.2 }}
+            className="flex flex-col"
           >
-            <h1 className="text-4xl lg:text-5xl font-extrabold">{product.name}</h1>
-            
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center text-yellow-400">
-                {[...Array(Math.floor(product.rating))].map((_, i) => <Star key={i} size={20} fill="currentColor" />)}
-                {product.rating % 1 !== 0 && <Star size={20} fill="currentColor" style={{clipPath: `inset(0 ${100 - (product.rating % 1)*100}% 0 0)`}} />}
-                {[...Array(5 - Math.ceil(product.rating))].map((_, i) => <Star key={`empty-${i}`} size={20} />)}
-              </div>
-              <span className="text-muted-foreground">({product.reviews} reviews)</span>
-            </div>
-
-            <p className="text-4xl font-bold text-accent">${product.price}</p>
-            
-            <p className="text-lg text-muted-foreground">{product.description}</p>
-
-            <div>
-              <p className="font-semibold mb-2">Available Sizes:</p>
-              <div className="flex flex-wrap gap-2">
-                {product.sizes.map(size => (
-                  <Button key={size} variant="outline" size="sm">{size}</Button>
-                ))}
+            <div className="mb-6">
+              <h1 className="text-4xl md:text-5xl font-black tracking-tighter mb-4 text-zinc-900 dark:text-zinc-50">
+                {product.name}
+              </h1>
+              <div className="flex items-center gap-4">
+                <div className="flex items-center px-3 py-1 bg-yellow-400/10 text-yellow-600 rounded-full text-sm font-bold">
+                  <Star size={16} className="fill-yellow-500 mr-1" />
+                  {product.rating}
+                </div>
+                <span className="text-muted-foreground text-sm font-medium border-l pl-4">
+                  {product.reviews} Verified Reviews
+                </span>
               </div>
             </div>
 
-            <div>
-              <p className="font-semibold mb-2">Available Colors:</p>
+            <div className="flex items-baseline gap-3 mb-8">
+              <span className="text-4xl font-black text-primary">${product.price}</span>
+              <span className="text-xl text-muted-foreground line-through opacity-50">$89.00</span>
+            </div>
+
+            <p className="text-lg text-muted-foreground leading-relaxed mb-8">
+              {product.description}
+            </p>
+
+            {/* Size Selection */}
+            <div className="mb-8">
+              <div className="flex justify-between items-center mb-4">
+                <span className="font-bold uppercase tracking-widest text-xs">Select Size</span>
+                <button className="text-xs underline text-muted-foreground">Size Guide</button>
+              </div>
               <div className="flex flex-wrap gap-3">
-                {product.colors.map(color => (
-                  <button key={color} aria-label={color} className="w-8 h-8 rounded-full border-2 border-border focus:ring-2 focus:ring-accent" style={{ backgroundColor: color.toLowerCase().replace(' ', '') }}></button>
+                {(product.sizes || []).map(size => (
+                  <button
+                    key={size}
+                    onClick={() => setSelectedSize(size)}
+                    className={`h-12 min-w-[3rem] px-4 rounded-xl border-2 font-bold transition-all ${
+                      selectedSize === size 
+                      ? 'border-primary bg-primary text-white shadow-lg shadow-primary/20' 
+                      : 'border-zinc-100 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
+                    }`}
+                  >
+                    {size}
+                  </button>
                 ))}
               </div>
             </div>
-            
-            <div className="flex flex-col sm:flex-row gap-4 pt-4">
-              <Button size="lg" className="gradient-bg-brand text-primary-foreground flex-1">
-                <ShoppingCart size={20} className="mr-2" /> Add to Cart
-              </Button>
-              <Button size="lg" variant="outline" className="border-2 border-accent text-accent hover:bg-accent/10 hover:text-accent flex-1">
-                Buy Now
+
+            {/* Color Selection */}
+            <div className="mb-8">
+              <span className="font-bold uppercase tracking-widest text-xs block mb-4">Color: {selectedColor}</span>
+              <div className="flex gap-4">
+                {(product.colors || []).map(color => (
+                  <button
+                    key={color}
+                    onClick={() => setSelectedColor(color)}
+                    className={`w-10 h-10 rounded-full border-4 transition-all ${
+                      selectedColor === color ? 'border-primary scale-110 shadow-lg' : 'border-zinc-100 dark:border-zinc-800'
+                    }`}
+                    style={{ backgroundColor: color.toLowerCase().replace(' ', '') }}
+                    title={color}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Quantity and Actions */}
+            <div className="space-y-4">
+              <div className="flex items-center gap-4">
+                <div className="flex items-center border-2 rounded-2xl p-1 bg-zinc-50 dark:bg-zinc-900 border-zinc-100 dark:border-zinc-800">
+                  <Button variant="ghost" size="icon" className="rounded-xl" onClick={() => updateQuantity('minus')}>
+                    <Minus size={16} />
+                  </Button>
+                  <span className="w-12 text-center font-bold">{quantity}</span>
+                  <Button variant="ghost" size="icon" className="rounded-xl" onClick={() => updateQuantity('plus')}>
+                    <Plus size={16} />
+                  </Button>
+                </div>
+                <Button onClick={() => addToCart({ redirectToCheckout: false })} size="lg" className="flex-1 rounded-2xl h-14 text-md font-bold bg-white text-primary border border-zinc-200 shadow-md hover:shadow-lg transition-transform active:scale-95 dark:bg-white/5 dark:text-white" aria-label="Add to Bag">
+                  <ShoppingCart size={20} className="mr-2" /> Add to Bag
+                </Button>
+              </div>
+              
+              <Button onClick={() => addToCart({ redirectToCheckout: true })} size="lg" className="w-full rounded-2xl h-14 border-2 bg-white text-primary font-bold shadow-sm hover:shadow-md dark:bg-white/5 dark:text-white" aria-label="Buy It Now">
+                Buy It Now
               </Button>
             </div>
 
-            <div className="space-y-3 pt-4 border-t border-border">
-              <div className="flex items-center text-sm text-muted-foreground">
-                <CheckCircle size={16} className="mr-2 text-green-500" /> In Stock - Ready to Ship
+            {/* Trust Badges */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-12 pt-8 border-t">
+              <div className="flex items-start gap-3 p-4 rounded-2xl bg-green-50/50 dark:bg-green-500/5">
+                <CheckCircle className="text-green-600 mt-1" size={20} />
+                <div>
+                  <p className="font-bold text-sm">Secure Checkout</p>
+                  <p className="text-xs text-muted-foreground">Your data is always protected</p>
+                </div>
               </div>
-              <div className="flex items-center text-sm text-muted-foreground">
-                <Truck size={16} className="mr-2 text-blue-500" /> Free Shipping on orders over $50
+              <div className="flex items-start gap-3 p-4 rounded-2xl bg-blue-50/50 dark:bg-blue-500/5">
+                <Truck className="text-blue-600 mt-1" size={20} />
+                <div>
+                  <p className="font-bold text-sm">Express Delivery</p>
+                  <p className="text-xs text-muted-foreground">Estimated: 2-4 business days</p>
+                </div>
               </div>
             </div>
           </motion.div>
         </div>
-        
-        {/* Related Products Section (Placeholder) */}
-        <div className="mt-20 pt-12 border-t border-border">
-          <h2 className="text-3xl font-bold mb-8 text-center">You Might Also Like</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[1,2,3,4].map(i => (
-              <div key={i} className="product-card group">
-                 <Link to={`/product/sk${i > 2 ? i-2 : i }`} className="block"> {/* Example link */}
-                  <div className="relative aspect-[3/4] overflow-hidden">
-                    <img  alt={`Related product ${i}`} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" src="https://images.unsplash.com/photo-1702479744451-ccd6e31495d5" />
+
+        {/* Related Products Section */}
+        <div className="mt-32 pt-16 border-t border-zinc-100 dark:border-zinc-800">
+          <div className="flex justify-between items-end mb-12">
+            <div>
+              <h2 className="text-3xl font-black tracking-tight mb-2">You Might Also Like</h2>
+              <p className="text-muted-foreground text-lg">Specially selected based on your style</p>
+            </div>
+            <Link to="/category/all">
+              <Button variant="link" className="font-bold text-primary p-0">View All Collections <ArrowLeft className="rotate-180 ml-2" size={16}/></Button>
+            </Link>
+          </div>
+          
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+            {allProducts.filter(p => p.id !== product.id).slice(0, 4).map((item) => (
+              <motion.div 
+                key={item.id}
+                whileHover={{ y: -10 }}
+                className="group relative"
+              >
+                 <Link to={`/product/${item.id}`} className="block">
+                  <div className="relative aspect-[3/4] rounded-3xl overflow-hidden mb-4 bg-zinc-100">
+                    <img 
+                      alt={item.name} 
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
+                      src={item.Image} 
+                    />
+                    <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity" />
                   </div>
-                  <div className="p-4">
-                    <h3 className="text-md font-semibold mb-1 truncate">Related Product Title {i}</h3>
-                    <p className="text-lg font-bold text-accent">$39.99</p>
+                  <h3 className="font-bold text-zinc-900 dark:text-zinc-100 mb-1 group-hover:text-primary transition-colors">{item.name}</h3>
+                  <div className="flex items-center gap-2">
+                    <span className="font-black text-lg">${item.price}</span>
+                    <div className="flex items-center text-[10px] font-bold uppercase text-muted-foreground bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 rounded">
+                      <Star size={10} className="fill-yellow-500 text-yellow-500 mr-1" />
+                      {item.rating}
+                    </div>
                   </div>
                 </Link>
-              </div>
+              </motion.div>
             ))}
           </div>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 };
 

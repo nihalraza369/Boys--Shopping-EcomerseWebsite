@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
 import { Trash2, Plus, Minus, ArrowLeft, ShoppingBag } from 'lucide-react';
+import { getCart, setCart } from '@/lib/cart';
 
 const mockCartItems = [
   { id: 'sk1', name: 'Classic White Shalwar Kameez', price: '45.00', quantity: 1, size: 'M', color: 'White', imgKey: 'sk-white-cart' },
@@ -10,19 +11,30 @@ const mockCartItems = [
 ];
 
 const CartPage = () => {
-  // In a real app, cartItems would come from state/context
-  const [cartItems, setCartItems] = React.useState(mockCartItems);
+  // In a real app, cartItems come from local storage
+  const [cartItems, setCartItems] = useState([]);
+
+  useEffect(() => {
+    setCartItems(getCart());
+    const handler = () => setCartItems(getCart());
+    window.addEventListener('cartUpdated', handler);
+    return () => window.removeEventListener('cartUpdated', handler);
+  }, []);
 
   const handleQuantityChange = (id, delta) => {
-    setCartItems(items => 
-      items.map(item => 
-        item.id === id ? { ...item, quantity: Math.max(1, item.quantity + delta) } : item
-      ).filter(item => item.quantity > 0)
-    );
+    setCartItems(items => {
+      const next = items.map(item => item.id === id ? { ...item, quantity: Math.max(1, item.quantity + delta) } : item).filter(item => item.quantity > 0);
+      setCart(next);
+      return next;
+    });
   };
 
   const handleRemoveItem = (id) => {
-    setCartItems(items => items.filter(item => item.id !== id));
+    setCartItems(items => {
+      const next = items.filter(item => item.id !== id);
+      setCart(next);
+      return next;
+    });
   };
 
   const subtotal = cartItems.reduce((sum, item) => sum + (parseFloat(item.price) * item.quantity), 0);
@@ -82,7 +94,7 @@ const CartPage = () => {
                   layout
                 >
                   <div className="w-full sm:w-32 h-40 sm:h-auto aspect-square rounded-lg overflow-hidden flex-shrink-0">
-                    <img  alt={item.name} className="w-full h-full object-cover" src="https://images.unsplash.com/photo-1675023112817-52b789fd2ef0" />
+                    <img  alt={item.name} className="w-full h-full object-cover" src={item.image || item.Image || 'https://via.placeholder.com/400?text=Product'} />
                   </div>
                   <div className="flex-grow">
                     <Link to={`/product/${item.id}`}>
